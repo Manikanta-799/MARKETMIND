@@ -1,0 +1,173 @@
+
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+
+void main() {
+  runApp(const MasterMindApp());
+}
+
+class MasterMindApp extends StatelessWidget {
+  const MasterMindApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'MASTERMIND AI',
+      theme: ThemeData.dark().copyWith(
+        scaffoldBackgroundColor: const Color(0xFF050B18),
+        primaryColor: const Color(0xFF19C8FF),
+      ),
+      home: const Dashboard(),
+    );
+  }
+}
+
+class Dashboard extends StatefulWidget {
+  const Dashboard({super.key});
+
+  @override
+  State<Dashboard> createState() => _DashboardState();
+}
+
+class _DashboardState extends State<Dashboard> {
+  String nifty = "Loading...";
+  String bankNifty = "Loading...";
+  String risk = "Loading...";
+  String prediction = "Loading...";
+
+  // Android emulator address for local computer backend
+  final String baseUrl = "http://10.0.2.2:8000";
+
+  @override
+  void initState() {
+    super.initState();
+    getData();
+  }
+
+  Future<void> getData() async {
+    try {
+      final marketResponse =
+          await http.get(Uri.parse("$baseUrl/market"));
+
+      final riskResponse =
+          await http.get(Uri.parse("$baseUrl/risk"));
+
+      final predictionResponse =
+          await http.get(Uri.parse("$baseUrl/prediction"));
+
+      if (marketResponse.statusCode == 200 &&
+          riskResponse.statusCode == 200 &&
+          predictionResponse.statusCode == 200) {
+
+        final market = jsonDecode(marketResponse.body);
+        final riskData = jsonDecode(riskResponse.body);
+        final predictionData =
+            jsonDecode(predictionResponse.body);
+
+        if (!mounted) return;
+
+        setState(() {
+          nifty = market["nifty"].toString();
+          bankNifty = market["bank_nifty"].toString();
+          risk = riskData["risk_level"];
+          prediction =
+              "${predictionData["bullish"]}% Bullish";
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        nifty = "Connection failed";
+        bankNifty = "Connection failed";
+        risk = "Unavailable";
+        prediction = "Unavailable";
+      });
+    }
+  }
+
+  Widget marketCard(String title, String value) {
+    return Card(
+      color: const Color(0xFF101D32),
+      child: ListTile(
+        title: Text(
+          title,
+          style: const TextStyle(color: Colors.white70),
+        ),
+        subtitle: Text(
+          value,
+          style: const TextStyle(
+            color: Color(0xFF19C8FF),
+            fontSize: 22,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF101D32),
+        title: const Text(
+          "MASTERMIND AI",
+          style: TextStyle(
+            color: Color(0xFF19C8FF),
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        actions: [
+          IconButton(
+            onPressed: getData,
+            icon: const Icon(Icons.refresh),
+          )
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: getData,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            const Text(
+              "MARKET DASHBOARD",
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+
+            const SizedBox(height: 15),
+
+            marketCard("NIFTY 50", nifty),
+            marketCard("BANK NIFTY", bankNifty),
+            marketCard("MARKET RISK", risk),
+            marketCard("AI PREDICTION", prediction),
+
+            const SizedBox(height: 20),
+
+            ElevatedButton(
+              onPressed: getData,
+              child: const Text("REFRESH MARKET"),
+            ),
+
+            const SizedBox(height: 12),
+
+            const Text(
+              "DEMO DATA ONLY - NOT LIVE MARKET DATA",
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Colors.orange,
+                fontSize: 12,
+              ),
+            )
+          ],
+        ),
+      ),
+    );
+  }
+}
